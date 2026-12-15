@@ -1,0 +1,51 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),path=require('node:path');
+const html=fs.readFileSync(path.join(__dirname,'..','VGA_Studio.html'));
+const server=http.createServer((req,res)=>{res.writeHead(200,{'Content-Type':'text/html; charset=UTF-8'});res.end(html)});
+(async()=>{
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/VGA_Studio.html';let browser;
+ try{
+  browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
+  const ctx=await browser.newContext({viewport:{width:1440,height:950}}),p=await ctx.newPage(),errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.message)});
+  await p.goto(url);await p.waitForFunction(()=>recoveryReady);assert.equal(await p.locator('.version').textContent(),'V1.0.0 · PAINT');
+  const existing=await p.evaluate(()=>items[0].uid);
+  await p.locator('#newImageOpen').click();await p.locator('#newImageName').fill('PixelTest');await p.locator('[data-new-size="16,16"]').click();
+  assert.equal(await p.locator('#newImageEstimate').textContent(),'512 B · RGB565');
+  await p.locator('#newImageCreate').click();await p.locator('#studioDialog').waitFor({state:'visible'});assert.equal(await p.evaluate(()=>items.length),2);assert.equal(await p.evaluate(()=>items[0].uid),existing);assert.equal(await p.evaluate(()=>studioDraft.w),16);assert.equal(await p.evaluate(()=>studioDraft.pixels.some(x=>x!==0)),false);
+  const coords=async(x,y)=>{const b=await p.locator('#studioCanvas').boundingBox();return[b.x+(x+.5)*b.width/16,b.y+(y+.5)*b.height/16]};
+  const drag=async(x,y,u,v,check=null)=>{await p.mouse.move(...await coords(x,y));await p.mouse.down();await p.mouse.move(...await coords(u,v));if(check)await check();await p.mouse.up();};
+  const dot=async(x,y)=>{await p.mouse.click(...await coords(x,y));};
+  const rgba=async(x,y)=>p.evaluate(([x,y])=>Array.from(studioDraft.pixels.subarray((y*16+x)*4,(y*16+x)*4+4)),[x,y]);
+  const nPixels=async()=>p.evaluate(()=>studioDraft.pixels.filter((x,i)=>i%4===3&&x>0).length);
+  const red=[255,0,0,255],blue=[0,0,255,255],green=[0,255,0,255],blank=[0,0,0,0];
+  await p.locator('#studioColor').fill('#ff0000');await p.locator('#studioLineTool').click();
+  await drag(2,2,6,2,async()=>{assert.equal(await nPixels(),0);assert.equal(await p.evaluate(()=>studioDrag.preview.filter((x,i)=>i%4===3&&x>0).length),5);});
+  assert.equal(await nPixels(),5);assert.deepEqual(await rgba(4,2),red);
+  await p.locator('#studioUndo').click();assert.equal(await nPixels(),0);await p.locator('#studioRedo').click();assert.equal(await nPixels(),5);
+  await p.locator('#studioRectTool').click();await p.locator('#studioSolid').check();await drag(1,4,3,6);assert.equal(await nPixels(),14);assert.deepEqual(await rgba(2,5),red);
+  await p.locator('#studioSolid').uncheck();await p.locator('#studioEllipseTool').click();await drag(8,4,14,10);assert.deepEqual(await rgba(11,4),red);assert.deepEqual(await rgba(11,7),blank);assert.deepEqual(await rgba(8,4),blank);
+  console.log('PASS blank source creation, transactional line, rectangle, ellipse, undo/redo');
+  await p.locator('#studioPencil').click();await p.locator('#studioMirrorX').check();await p.locator('#studioMirrorY').check();await dot(1,12);for(const [x,y] of [[1,12],[14,12],[1,3],[14,3]])assert.deepEqual(await rgba(x,y),red);
+  await p.locator('#studioMirrorX').uncheck();await p.locator('#studioMirrorY').uncheck();await p.locator('#studioColor').fill('#00ff00');await p.locator('#studioPerfect').check();
+  await p.mouse.move(...await coords(5,13));await p.mouse.down();await p.mouse.move(...await coords(6,13));await p.mouse.move(...await coords(6,14));await p.mouse.up();assert.deepEqual(await rgba(5,13),green);assert.deepEqual(await rgba(6,13),blank);assert.deepEqual(await rgba(6,14),green);
+  await p.locator('#studioPerfect').uncheck();await p.locator('#studioColor').fill('#0000ff');await p.locator('#studioReplaceTool').click();await dot(3,2);assert.deepEqual(await rgba(2,2),blue);assert.deepEqual(await rgba(2,5),blue);assert.deepEqual(await rgba(5,13),green);
+  console.log('PASS mirror axes, 1 px Pixel Perfect and exact color replacement');
+  // Select, move, copy, cut, paste, and restrict subsequent drawing.
+  await p.locator('#studioSelectTool').click();await drag(2,2,6,2);assert.equal(await p.evaluate(()=>studioSelection.w),5);
+  await p.locator('#studioMoveTool').click();await drag(3,2,4,3);assert.deepEqual(await rgba(2,2),blank);assert.deepEqual(await rgba(3,3),blue);assert.equal(await p.evaluate(()=>studioSelection.x),3);
+  await p.locator('#studioCopy').click();await p.locator('#studioSelectTool').click();await drag(5,11,5,11);await p.locator('#studioPaste').click();assert.deepEqual(await rgba(5,11),blue);assert.equal(await p.evaluate(()=>studioSelection.w),5);
+  await p.locator('#studioCut').click();assert.deepEqual(await rgba(5,11),blank);await p.locator('#studioUndo').click();assert.deepEqual(await rgba(5,11),blue);
+  await p.locator('#studioPencil').click();await p.locator('#studioColor').fill('#ff0000');await dot(0,15);assert.deepEqual(await rgba(0,15),blank);
+  await p.locator('#studioDeselect').click();await p.locator('#studioOutlineDiagonal').uncheck();await p.locator('#studioOutline').click();assert.deepEqual(await rgba(4,10),blank);assert.deepEqual(await rgba(5,10),red);
+  assert.equal(await p.locator('#studioMemory').textContent(),'512 B · RGB565');
+  assert.equal(await p.evaluate(()=>studioDraft.original.every(x=>x===0)),true);
+  await p.locator('#studioApply').click();assert.equal(await p.evaluate(()=>studioDirty()),false);assert.equal(await p.evaluate(()=>Object.keys(items[1].studioFrames).length),1);
+  assert.deepEqual(await p.evaluate(async()=>{const raw=(await optCollect()).frames.find(f=>f.refKey===studioDraft.key).raw;return [raw.length,raw[2*(11*16+5)]|(raw[2*(11*16+5)+1]<<8)];}),[512,31]);
+  const [dl]=await Promise.all([p.waitForEvent('download'),p.locator('#studioExportPNG').click()]);assert.match(dl.suggestedFilename(),/PixelTest_frame_002\.png$/);
+  await p.locator('#studioClose').click();console.log('PASS selection, movement, internal clipboard, clipping, outline, RGB565 export and RGBA PNG');
+  await p.evaluate(()=>recoveryCheckpoint(true));await p.waitForFunction(()=>recoveryHead!==null&&recoveryStamp===projectStamp());await p.reload();await p.waitForFunction(()=>recoveryReady);assert.equal(await p.evaluate(()=>items[1].name),'PixelTest.png');assert.equal(await p.evaluate(()=>Object.keys(items[1].studioFrames).length),1);
+  await p.locator('#uiLanguage').selectOption('en');await p.locator('#studioOpen').click();assert.equal(await p.locator('#studioLineTool').getAttribute('title'),'Line (L)');assert.equal((await p.locator('#studioSolid').locator('..').innerText()).trim(),'Filled shapes');
+  assert.deepEqual(await rgba(5,11),blue);await p.locator('#studioClose').click();
+  await p.locator('#amOpen').click();assert.equal(await p.locator('#amCards .am-card').count(),4);await p.locator('#amClose').click();
+  assert.deepEqual(errors,[]);console.log('PASS project persistence, EN controls and Asset Manager integration');await ctx.close();console.log('ALL PIXEL EDITOR PRO TESTS PASSED');
+ }finally{if(browser)await browser.close();server.close();}
+})().catch(e=>{console.error(e);server.close();process.exitCode=1});

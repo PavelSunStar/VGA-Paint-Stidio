@@ -1,0 +1,20 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),path=require('node:path');
+const html=fs.readFileSync(path.join(__dirname,'..','VGA_Studio.html')),server=http.createServer((q,r)=>{r.writeHead(200,{'Content-Type':'text/html; charset=UTF-8'});r.end(html)});
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;try{
+ browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
+ const ctx=await browser.newContext({viewport:{width:1440,height:950},acceptDownloads:true}),p=await ctx.newPage(),errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});p.on('dialog',d=>d.accept());
+ await p.goto('http://127.0.0.1:'+server.address().port+'/VGA_Studio.html');await p.waitForFunction(()=>recoveryReady);
+ await p.locator('#ssOpen').click();await p.waitForFunction(()=>$('ssDialog').open&&!ssBusy);
+ await p.locator('#ssAddDecor').click();assert.equal(await p.evaluate(()=>ssMap().decor.length),1);
+ await p.locator('#ssName').fill('Flying beacon');await p.locator('#ssX').fill('27');await p.locator('#ssY').fill('31');await p.locator('#ssW').fill('42');await p.locator('#ssH').fill('38');await p.locator('#ssZ').fill('-2');await p.locator('#ssPathMode').selectOption('pingpong');await p.locator('#ssEndX').fill('127');await p.locator('#ssEndY').fill('71');await p.locator('#ssPathMs').fill('2000');await p.locator('#ssApply').click();
+ assert.deepEqual(await p.evaluate(()=>sceneDecorPosition(ssMap().decor[0],1000)),{x:77,y:51});
+ await p.locator('#ssSeek').fill('1000');assert.equal(await p.evaluate(()=>ssElapsed),1000);
+ await p.locator('#ssDuplicate').click();assert.equal(await p.evaluate(()=>ssMap().decor.length),2);await p.locator('#ssUndo').click();assert.equal(await p.evaluate(()=>ssMap().decor.length),1);await p.locator('#ssRedo').click();assert.equal(await p.evaluate(()=>ssMap().decor.length),2);
+ await p.locator('#ssList button[data-kind="decor"]').first().click();await p.locator('#ssDelete').click();assert.equal(await p.evaluate(()=>ssMap().decor.length),1);
+ await p.locator('#ssAddObject').click();assert.equal(await p.evaluate(()=>ssMap().objects.length),1);
+ assert(await p.evaluate(()=>tileMapJSON(ssMap(),tileFrames(),'Test',animationGroups).decor.length===1&&tileMapHeader(ssMap(),tileFrames(),'Test',animationGroups).includes('_Decorations[]')));
+ await p.locator('#ssClose').click();await p.evaluate(()=>recoveryCheckpoint(true));await p.waitForFunction(()=>recoveryStamp===projectStamp());await p.reload();await p.waitForFunction(()=>recoveryReady);assert.equal(await p.evaluate(()=>tileActive().decor.length),1);assert.equal(await p.evaluate(()=>tileActive().objects.length),1);
+ await p.locator('#uiLanguage').selectOption('en');await p.locator('#ssOpen').click();await p.waitForFunction(()=>!ssBusy);assert.equal(await p.locator('#ssAddDecor').textContent(),'＋ Decoration');
+ const [demo]=await Promise.all([ctx.waitForEvent('page'),p.locator('#ssDemo').click()]);demo.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});await demo.waitForFunction(()=>typeof $==='function'&&typeof ssBusy!=='undefined'&&$('ssDialog').open&&!ssBusy&&ssMap()?.decor?.length===4);assert(await demo.evaluate(()=>ssPlaying&&ssMap().decor[2].path.mode==='pingpong'&&recoveryDB===null));assert.equal(await p.evaluate(()=>ssMap().decor.length),1);
+ if(process.env.VGA_SCREENSHOT)await demo.screenshot({path:process.env.VGA_SCREENSHOT});await demo.close();assert.deepEqual(errors,[]);await ctx.close();console.log('ALL SCENE STUDIO BROWSER TESTS PASSED');
+ }finally{if(browser)await browser.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});

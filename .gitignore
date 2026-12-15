@@ -1,0 +1,7 @@
+node_modules/
+.tmp/
+tests/.native-*/
+VGA_Studio.source.html
+migrate.py
+test-results/
+playwright-report/
