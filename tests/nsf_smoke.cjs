@@ -1,0 +1,20 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),path=require('node:path');
+const html=fs.readFileSync(path.join(__dirname,'..','VGA_Studio.html')),server=http.createServer((q,r)=>{r.writeHead(200,{'Content-Type':'text/html; charset=UTF-8'});r.end(html)});
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;try{
+ browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
+ const ctx=await browser.newContext({viewport:{width:1440,height:950},acceptDownloads:true}),p=await ctx.newPage(),errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});p.on('dialog',d=>d.accept());
+ await p.goto('http://127.0.0.1:'+server.address().port+'/VGA_Studio.html');await p.waitForFunction(()=>recoveryReady);
+ await p.locator('#nmOpen').click();const bytes=await p.evaluate(()=>Array.from(nmDemoData()));await p.locator('#nmFile').setInputFiles({name:'Original_Demo.nsfe',mimeType:'application/octet-stream',buffer:Buffer.from(bytes)});
+ await p.waitForFunction(()=>nmSource?.count===2&&!nmBusy);assert.equal(await p.locator('#nmTrack option').count(),2);assert.match(await p.locator('#nmTitle').textContent(),/VGA Studio demo/);
+ await p.locator('#nmTrack').selectOption('1');await p.locator('#nmSeconds').fill('2');await p.locator('#nmGenerate').click();
+ await p.waitForFunction(()=>!nmBusy&&nmResult?.track===1,{}, {timeout:30000});assert(await p.evaluate(()=>nmResult.pcm.length===44100&&nmResult.pcm.some(v=>Math.abs(v)>.01)&&!nmResult.truncated));
+ const [d]=await Promise.all([p.waitForEvent('download'),p.locator('#nmWAV').click()]);const wav=await fs.promises.readFile(await d.path());assert.equal(wav.toString('ascii',0,4),'RIFF');assert.equal(wav.readUInt32LE(24),22050);assert.equal(wav.readUInt16LE(34),16);assert.equal(wav.readUInt32LE(40),88200);
+ const [j]=await Promise.all([p.waitForEvent('download'),p.locator('#nmJSON').click()]);const trace=JSON.parse(await fs.promises.readFile(await j.path(),'utf8'));assert.equal(trace.durationMs,2000);assert(trace.writes.length>25);
+ await p.locator('#nmPlay').click();await p.waitForFunction(()=>nmNode!==null);await p.locator('#nmStop').click();assert(await p.evaluate(()=>nmNode===null));
+ await p.locator('#nmMIDI').click();await p.waitForFunction(()=>$('midDialog').open&&midiSongs.length===1);assert(await p.evaluate(()=>midiSongs[0].events.some(e=>(e.code&240)===144)));await p.locator('#midClose').click();
+ await p.locator('#nmOpen').click();await p.locator('#nmSFX').click();await p.waitForFunction(()=>$('sfxDialog').open&&sfxSounds.length===1);assert(await p.evaluate(()=>sfxSounds[0].frames===44100));await p.locator('#sfxClose').click();
+ await p.evaluate(()=>recoveryCheckpoint(true));await p.waitForFunction(()=>recoveryStamp===projectStamp());await p.reload();await p.waitForFunction(()=>recoveryReady);assert(await p.evaluate(()=>sfxSounds.length===1&&midiSongs.length===1));
+ await p.locator('#uiLanguage').selectOption('en');await p.locator('#nmOpen').click();assert.equal(await p.locator('#nmGenerate').textContent(),'Render audio');
+ const [demo]=await Promise.all([ctx.waitForEvent('page'),p.locator('#nmDemo').click()]);demo.on('pageerror',e=>errors.push(e.message));await demo.waitForFunction(()=>typeof nmResult!=='undefined'&&nmResult?.pcm.length===88200,{}, {timeout:30000});assert.equal(await demo.evaluate(()=>recoveryDB),null);await demo.close();
+ assert.deepEqual(errors,[]);await ctx.close();console.log('ALL NES MUSIC STUDIO BROWSER TESTS PASSED');
+ }finally{if(browser)await browser.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});

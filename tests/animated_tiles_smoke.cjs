@@ -3,7 +3,7 @@ const html=fs.readFileSync(path.join(__dirname,'..','VGA_Studio.html')),server=h
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;try{
  browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
  const ctx=await browser.newContext({viewport:{width:1440,height:950},acceptDownloads:true}),p=await ctx.newPage(),errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.message)});p.on('dialog',d=>d.accept());
- await p.goto('http://127.0.0.1:'+server.address().port+'/VGA_Studio.html');await p.waitForFunction(()=>recoveryReady);assert.equal(await p.locator('.version').textContent(),'V1.0.0 · PAINT');
+ await p.goto('http://127.0.0.1:'+server.address().port+'/VGA_Studio.html');await p.waitForFunction(()=>recoveryReady);assert.equal(await p.locator('.version').textContent(),'V3.26.0 · LOCAL');
  const bytes=await p.evaluate(()=>{const c=document.createElement('canvas');c.width=24;c.height=8;const ctx=c.getContext('2d');['#ff0000','#0000ff','#ffff00'].forEach((v,i)=>{ctx.fillStyle=v;ctx.fillRect(i*8,0,8,8)});return c.toDataURL().split(',')[1]});
  const [chooser]=await Promise.all([p.waitForEvent('filechooser'),p.locator('#open').click()]);await chooser.setFiles({name:'Tree.png',mimeType:'image/png',buffer:Buffer.from(bytes,'base64')});await p.waitForFunction(()=>!busy&&items.some(a=>a.name==='Tree.png'));
  await p.locator('[data-mode="sheet"]').click();await p.locator('#tileW').fill('8');await p.locator('#tileW').press('Tab');await p.locator('#tileH').fill('8');await p.locator('#tileH').press('Tab');await p.waitForFunction(()=>plan.count===3);

@@ -6,7 +6,7 @@ const server=http.createServer((req,res)=>{res.writeHead(200,{'Content-Type':'te
  try{
   browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
   const ctx=await browser.newContext({viewport:{width:1440,height:950}}),p=await ctx.newPage(),errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.message)});
-  await p.goto(url);await p.waitForFunction(()=>recoveryReady);assert.equal(await p.locator('.version').textContent(),'V1.0.0 · PAINT');
+  await p.goto(url);await p.waitForFunction(()=>recoveryReady);assert.equal(await p.locator('.version').textContent(),'V3.26.0 · LOCAL');
   const existing=await p.evaluate(()=>items[0].uid);
   await p.locator('#newImageOpen').click();await p.locator('#newImageName').fill('PixelTest');await p.locator('[data-new-size="16,16"]').click();
   assert.equal(await p.locator('#newImageEstimate').textContent(),'512 B · RGB565');

@@ -7,7 +7,7 @@ const server=http.createServer((req,res)=>{res.writeHead(200,{'Content-Type':'te
   browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
   const ctx=await browser.newContext({viewport:{width:1440,height:950}}),p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
   await p.goto('http://127.0.0.1:'+server.address().port+'/VGA_Studio.html');await p.waitForFunction(()=>recoveryReady);
-  assert.equal(await p.locator('.version').textContent(),'V1.0.0 · PAINT');
+  assert.equal(await p.locator('.version').textContent(),'V3.26.0 · LOCAL');
   await p.locator('#newImageOpen').click();await p.locator('#newImageName').fill('LayerTest');await p.locator('[data-new-size="16,16"]').click();
   await p.locator('#newImageCreate').click();await p.locator('#studioDialog').waitFor({state:'visible'});
   const row=(i,selector)=>p.locator('#studioLayerList [data-layer-index="'+i+'"] '+selector),pick=i=>row(i,'.layer-select').click();

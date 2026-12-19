@@ -6,7 +6,7 @@ const server=http.createServer((req,res)=>{res.writeHead(200,{'Content-Type':'te
  try{
   browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
   const ctx=await browser.newContext({viewport:{width:1440,height:950},acceptDownloads:true}),p=await ctx.newPage(),errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.message)});p.on('dialog',d=>d.accept());
-  await p.goto('http://127.0.0.1:'+server.address().port+'/VGA_Studio.html');await p.waitForFunction(()=>recoveryReady);assert.equal(await p.locator('.version').textContent(),'V1.0.0 · PAINT');
+  await p.goto('http://127.0.0.1:'+server.address().port+'/VGA_Studio.html');await p.waitForFunction(()=>recoveryReady);assert.equal(await p.locator('.version').textContent(),'V3.26.0 · LOCAL');
   const png=await p.evaluate(()=>{const c=document.createElement('canvas');c.width=4;c.height=1;const x=c.getContext('2d');['#ff0000','#00ff00','#0000ff'].forEach((v,i)=>{x.fillStyle=v;x.fillRect(i,0,1,1)});return c.toDataURL().split(',')[1]});
   const [chooser]=await Promise.all([p.waitForEvent('filechooser'),p.locator('#open').click()]);await chooser.setFiles({name:'PaletteTest.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});await p.waitForFunction(()=>!busy&&items.some(a=>a.name==='PaletteTest.png'));
   await p.locator('[data-format="256"]').click();await p.locator('#palStart').fill('100');await p.locator('#palCount').fill('10');await p.locator('#palApplyFrame').click();

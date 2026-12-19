@@ -1,0 +1,28 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),path=require('node:path');
+const html=fs.readFileSync(path.join(__dirname,'..','VGA_Studio.html')),server=http.createServer((q,r)=>{r.writeHead(200,{'Content-Type':'text/html; charset=UTF-8'});r.end(html)});
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;try{
+ browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
+ const ctx=await browser.newContext({viewport:{width:1440,height:950},acceptDownloads:true}),p=await ctx.newPage(),errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});p.on('dialog',d=>d.accept());
+ const url='http://127.0.0.1:'+server.address().port+'/VGA_Studio.html';await p.goto(url);await p.waitForFunction(()=>recoveryReady);
+ await p.locator('#ctOpen').click();assert(await p.locator('#ctDialog').isVisible());assert.equal(await p.locator('.ct-cell').count(),80);
+ await p.locator('#ctCell0_0').click();await p.locator('#ctNote').fill('C4');await p.locator('#ctIns').selectOption('1');await p.locator('#ctGate').fill('2');await p.locator('#ctApply').click();assert.equal(await p.locator('#ctCell0_0').textContent(),'C4 02');
+ await p.locator('#ctSlot').selectOption('1');await p.locator('#ctDuty').selectOption('0');await p.locator('#ctApplyIns').click();assert(await p.evaluate(()=>ctSong.instruments[0][1].duty===0));
+ await p.locator('#ctCell1_1').click();await p.locator('#ctNote').fill('E4');await p.locator('#ctApply').click();
+ await p.locator('#ctCell2_2').click();await p.locator('#ctCell2_2').press('z');assert.equal(await p.locator('#ctCell2_2').textContent(),'C4 01');
+ await p.locator('#ctUndo').click();assert(await p.evaluate(()=>ctSong.patterns[0][2][2]===null));await p.locator('#ctRedo').click();assert(await p.evaluate(()=>ctSong.patterns[0][2][2].n===60));
+ await p.locator('#ctDuplicate').click();assert(await p.evaluate(()=>ctSong.patterns.length===2&&ctSong.order.join(',')==='0,1'));await p.locator('#ctUp').click();assert(await p.evaluate(()=>ctSong.order.join(',')==='1,0'));
+ await p.locator('#ctBPM').fill('140');await p.locator('#ctBPM').press('Tab');assert(await p.evaluate(()=>ctSong.bpm===140));
+ const [f]=await Promise.all([p.waitForEvent('download'),p.locator('#ctSave').click()]);const score=await fs.promises.readFile(await f.path());assert.equal(JSON.parse(score).bpm,140);
+ await p.locator('#ctNew').click();assert(await p.evaluate(()=>ctSong.bpm===120));await p.locator('#ctFile').setInputFiles({name:'Fixture.vgatracker',mimeType:'application/json',buffer:score});await p.waitForFunction(()=>ctSong.bpm===140&&ctSong.patterns.length===2);
+ await p.locator('#ctLoop').check();await p.locator('#ctPlayPat').click();await p.waitForFunction(()=>ctPlaying&&ctNode.loop);await p.locator('#ctStop').click();assert(await p.evaluate(()=>!ctPlaying));
+ const [w]=await Promise.all([p.waitForEvent('download'),p.locator('#ctWAV').click()]);const wav=await fs.promises.readFile(await w.path());assert.equal(wav.readUInt32LE(24),22050);assert.equal(wav.readUInt16LE(34),16);
+ const [h]=await Promise.all([p.waitForEvent('download'),p.locator('#ctHeader').click()]);assert((await fs.promises.readFile(await h.path(),'utf8')).includes('VGA_CHIPTUNE_SAMPLE_RATE = 22050u'));
+ const [m]=await Promise.all([p.waitForEvent('download'),p.locator('#ctSMF').click()]);const midi=await fs.promises.readFile(await m.path());assert.equal(midi.toString('ascii',0,4),'MThd');
+ await p.locator('#ctToMIDI').click();assert(await p.evaluate(()=>midiSongs.length===1));await p.locator('#ctSFX').click();assert(await p.evaluate(()=>sfxSounds.length===1));await p.locator('#ctImportMIDI').click();assert(await p.evaluate(()=>ctSong.patterns.some(p=>p.some(r=>r.some(Boolean)))));
+ await p.locator('#ctMidiFile').setInputFiles({name:'Fixture.mid',mimeType:'audio/midi',buffer:midi});await p.waitForFunction(()=>$('ctStatus').textContent.includes('Импорт нот'));
+ await p.evaluate(()=>{acSource=nmRenderNSF(nmParse(acDemoData()),0,2);acName='Original APU';});await p.locator('#ctImportAPU').click();assert(await p.evaluate(()=>ctSong.name==='Original APU'));
+ await p.locator('#ctClose').click();await p.locator('#uiLanguage').selectOption('en');await p.locator('#ctOpen').click();assert.equal(await p.locator('#ctSave').textContent(),'Save Tracker');
+ const [demo]=await Promise.all([ctx.waitForEvent('page'),p.locator('#ctDemo').click()]);demo.on('pageerror',e=>errors.push(e.message));await demo.waitForFunction(()=>typeof ctSong!=='undefined'&&ctSong?.name==='Aurora Circuit'&&$('ctDialog').open);
+ assert(await demo.evaluate(()=>recoveryDB===null&&ctSong.order.length===4&&CT_CHANNELS.every((_,ch)=>ctSong.patterns.some(p=>p.some(r=>r[ch]?.n>=0)))));await demo.close();assert.deepEqual(errors,[]);await ctx.close();
+ console.log('ALL CHIPTUNE TRACKER BROWSER TESTS PASSED');
+ }finally{if(browser)await browser.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});

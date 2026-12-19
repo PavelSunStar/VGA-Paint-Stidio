@@ -6,7 +6,7 @@ const server=http.createServer((req,res)=>{res.writeHead(200,{'Content-Type':'te
  try{
   browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
   const ctx=await browser.newContext({viewport:{width:1440,height:950}}),p=await ctx.newPage(),errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.message)});p.on('dialog',d=>d.accept());
-  await p.goto('http://127.0.0.1:'+server.address().port+'/VGA_Studio.html');await p.waitForFunction(()=>recoveryReady);assert.equal(await p.locator('.version').textContent(),'V1.0.0 · PAINT');
+  await p.goto('http://127.0.0.1:'+server.address().port+'/VGA_Studio.html');await p.waitForFunction(()=>recoveryReady);assert.equal(await p.locator('.version').textContent(),'V3.26.0 · LOCAL');
   await p.locator('#newImageOpen').click();await p.locator('#newImageName').fill('TimelineTest');await p.locator('[data-new-size="16,16"]').click();await p.locator('#newImageCreate').click();await p.locator('#studioDialog').waitFor({state:'visible'});
   const dot=async(x,y)=>{await p.locator('#studioCanvas').scrollIntoViewIfNeeded();const b=await p.locator('#studioCanvas').boundingBox();await p.mouse.click(b.x+(x+.5)*b.width/16,b.y+(y+.5)*b.height/16);};
   const pixel=async(id,x,y)=>p.evaluate(([id,x,y])=>Array.from($(id).getContext('2d').getImageData(x,y,1,1).data),[id,x,y]);

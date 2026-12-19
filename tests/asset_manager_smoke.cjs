@@ -6,7 +6,7 @@ const server=http.createServer((req,res)=>{res.writeHead(200,{'Content-Type':'te
  try{
   browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
   const ctx=await browser.newContext({viewport:{width:1440,height:950}}),p=await ctx.newPage(),errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
-  await p.goto(url);await p.waitForFunction(()=>recoveryReady);assert.equal(await p.locator('.version').textContent(),'V1.0.0 · PAINT');
+  await p.goto(url);await p.waitForFunction(()=>recoveryReady);assert.equal(await p.locator('.version').textContent(),'V3.26.0 · LOCAL');
   const initial=await p.evaluate(()=>({uid:items[0].uid,ref:plan.frames[0].refKey,raw:Array.from(previewCache.raw),payload:plan.payload}));
   await p.locator('#amOpen').click();await p.locator('#assetDialog').waitFor({state:'visible'});assert.equal(await p.locator('#amCards .am-card').count(),2);assert.equal(await p.locator('#amTotal').textContent(),'2');assert.equal(await p.locator('#amSpriteBytes').textContent(),'150 KiB');assert.equal(await p.locator('#amCards img').count(),2);
   await p.locator('[data-asset-key="image:'+initial.uid+'"]').click();assert.equal(await p.locator('#amAssetName').textContent(),'Intro.png');

@@ -1,4 +1,4 @@
-name: VGA Paint Studio regression tests
+name: VGA Studio regression tests
 on:
   pull_request:
   push:
@@ -15,7 +15,30 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save @napi-rs/canvas@0.1.100 jszip@3.10.1 playwright@1.62.1
+      - run: node tests/test_release.cjs
       - run: node tests/test_runtime.cjs
+      - run: node tests/capture_core.cjs
+      - run: node tests/meta_core.cjs
+      - run: node tests/scroll_core.cjs
+      - run: node tests/nsf_core.cjs
+      - run: node tests/apu_core.cjs
+      - run: node tests/tracker_core.cjs
       - run: npx playwright install --with-deps chromium
-      - run: |
-          for test in tests/*_smoke.cjs; do node "$test" || exit $?; done
+      - run: node tests/nes_studio_smoke.cjs
+      - run: node tests/capture_smoke.cjs
+      - run: node tests/meta_smoke.cjs
+      - run: node tests/scroll_smoke.cjs
+      - run: node tests/nsf_smoke.cjs
+      - run: node tests/apu_smoke.cjs
+      - run: node tests/tracker_smoke.cjs
+      - run: node tests/midi_studio_smoke.cjs
+      - run: node tests/scene_studio_smoke.cjs
+      - run: node tests/animated_tiles_smoke.cjs
+      - run: node tests/browser_smoke.cjs
+      - run: node tests/language_smoke.cjs
+      - run: node tests/asset_manager_smoke.cjs
+      - run: node tests/pixel_editor_smoke.cjs
+      - run: node tests/layer_studio_smoke.cjs
+      - run: node tests/animation_pro_smoke.cjs
+      - run: node tests/palette_pro_smoke.cjs
+      - run: node tests/tile_pro_smoke.cjs

@@ -118,23 +118,18 @@ function mockFile(name,type,buffer){return {name,type,mockBuffer:buffer,size:buf
   assert.equal(cp.execFileSync(path.join(ddir,'native_deco'),[path.join(ddir,'fixture.bin')],{encoding:'utf8'}).trim(),decoFixture.expected);
   console.log('PASS: native scene decorations match JS path, animation timing, visibility and Z ordering');
  }finally{fs.rmSync(ddir,{recursive:true,force:true});}
- // Paint profile: create a fresh rig, add a child bone, attach a real sprite,
- // bake a keyframed clip and verify the ordinary native .h pack format.
- await run('rigOpen()');
- await run('rigDemo(false)');
- const prev=run('rigCurrent().bones.length');
- run('rigAddBone()');
- assert.equal(run('rigCurrent().bones.length'),prev+1);
- assert(run('rigBone().parent!==null'));
- run('rigBone().ref=rigCurrent().bones.find(b=>b.ref).ref;rigValidateDoc(rigModels,sourceSerial,regionSerial)');
- const beforeFrames=run('plan.count');
- const clipFrames=run('rigClip().frames');
- await run("rigBake('append')");
- assert.equal(run('plan.count'),beforeFrames+clipFrames);
- assert(run('animationGroups.some(g=>g.refs.length===rigClip().frames)'));
- assert(run(`(()=>{const f={w:2,h:1,raw:Uint8Array.of(0x12,0x34)},r=buildSpriteContainer([f],332),i=buildIndexedSpriteArray([f]),h=buildHeader([f],332,'Test');return r[0]===8&&r[1]===0&&r[6]===2&&r[8]===1&&r[10]===0x12&&r[11]===0x34&&i[0]===0x81&&h.includes('PROGMEM')&&h.includes('0x12, 0x34')})()`));
- const doc=await run('makeProjectDocument({quiet:true})');
- assert(doc);
- console.log('PASS: skeleton demo, child bone, sprite binding, clip bake, animation and project serialization');
+ // Compile both exported header formats using the exact public event ABI from MIDI_Player 1.4.0.
+ sandbox.midiBytes=Array.from(require('./midi_fixture.cjs'));
+ const midiSongFixture=run("midiReadSMF(Uint8Array.from(midiBytes),'Fixture',1)");sandbox.midiTest=midiSongFixture;
+ const md=run('midiHeader(midiTest,true)'),ma=run('midiHeader(midiTest,false)');
+ const mdir=fs.mkdtempSync(path.join(__dirname,'.native-midi-'));
+ try{
+  fs.writeFileSync(path.join(mdir,'MIDI_Player.h'),'#pragma once\n#include <stdint.h>\n#include <stddef.h>\n#define PROGMEM\nstruct MidiEvent {uint32_t ms; uint8_t len; uint8_t data[3];};\nstruct MidiDeltaEvent {uint32_t waitUs; uint8_t len; uint8_t a,b,c;};\n');
+  fs.writeFileSync(path.join(mdir,'Delta.h'),md.source);
+  // Separate namespaces prevent the two intentionally identical resource names colliding.
+  fs.writeFileSync(path.join(mdir,'Abs.h'),ma.source);
+  fs.writeFileSync(path.join(mdir,'check.cpp'),'#include "MIDI_Player.h"\n#include <cassert>\nnamespace delta {\n#include "Delta.h"\n}\nnamespace absolute {\n#include "Abs.h"\n}\nint main(){static_assert(sizeof(MidiDeltaEvent)==8,"ABI");static_assert(sizeof(MidiEvent)==8,"ABI");assert(delta::'+md.sym+'Count==5);assert(absolute::'+ma.sym+'Count==5);uint64_t us=0;for(size_t i=0;i<delta::'+md.sym+'Count;i++){const auto& d=delta::'+md.sym+'[i];const auto& a=absolute::'+ma.sym+'[i];us+=d.waitUs;assert(us/1000==a.ms&&d.len==a.len&&d.a==a.data[0]&&d.b==a.data[1]&&d.c==a.data[2]);}assert(us==750000);}' );
+  cp.execFileSync('g++',['-std=c++11','-O2','-I.','check.cpp','-o','check'],{cwd:mdir,stdio:'inherit'});cp.execFileSync(path.join(mdir,'check'));console.log('PASS: MIDI_Player event header ABI, absolute and delta parity');
+ }finally{fs.rmSync(mdir,{recursive:true,force:true});}
  console.log('PASS: real world demo, native poses, Arduino export');
 })().catch(e=>{console.error(e);process.exitCode=1});
