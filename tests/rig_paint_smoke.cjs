@@ -29,7 +29,7 @@ const server = require('./serve-studio.cjs')();
   assert.equal(await p.evaluate(()=>rigBone().ref),ref);
   const frames=await p.evaluate(()=>plan.count+rigClip().frames);
   await p.locator('#rigBake').click();
-  await p.waitForFunction(()=>!rigBusy&&plan.count===frames,frames);
+  await p.waitForFunction(expected=>!rigBusy&&plan.count===expected,frames);
   await p.locator('#rigSMOpen').click();
   await p.locator('#rigSMDialog').waitFor({state:'visible'});
   assert.deepEqual(errors,[]);
