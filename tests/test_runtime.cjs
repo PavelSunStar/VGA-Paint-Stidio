@@ -25,6 +25,7 @@ class FakeAudioContext {
 let savedRecord=null,openedDemo=null,failWrite=false;
 const indexedDB={open(){const req={};setTimeout(()=>{req.result={objectStoreNames:{contains:()=>true},transaction(store,mode){let value,aborted=false;const tx={objectStore(){return {get(){const get={};setTimeout(()=>{get.result=savedRecord;get.onsuccess?.();if(!aborted&&mode==='readwrite')setTimeout(()=>{if(aborted)return;if(failWrite){tx.error=Error('Quota');tx.onabort?.();return;}savedRecord=value;tx.oncomplete?.();},0);},0);return get;},put(x){value=x;}};},abort(){aborted=true;setTimeout(()=>tx.onabort?.(),0);}};return tx;}};req.onsuccess?.();},0);return req;}};
 const sandbox={btoa:s=>Buffer.from(s,'binary').toString('base64'),atob:s=>Buffer.from(s,'base64').toString('binary'),document,window:{indexedDB,confirm:()=>true,open:(url)=>{openedDemo=url},AudioContext:FakeAudioContext,addEventListener(){},requestAnimationFrame(fn){const id=++rafID;rafs.set(id,fn);return id;},cancelAnimationFrame(id){rafs.delete(id);}},Image,ImageData,console,Blob,URLSearchParams,location:{search:"",href:"https://example.test/VGA_Studio.html"},setInterval:()=>0,TextEncoder,Uint8Array,Uint8ClampedArray,Uint32Array,Float32Array,DataView,Intl,URL:Object.assign(URL,url),setTimeout,clearTimeout};
+sandbox.window.VGALink=require('../vga-link.js');let linkAdapter;sandbox.window.VGALinkUI={mount(a){linkAdapter=a;}};
 vm.createContext(sandbox);vm.runInContext(code,sandbox);
 const run=(s)=>vm.runInContext(s,sandbox);
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
@@ -136,5 +137,19 @@ function mockFile(name,type,buffer){return {name,type,mockBuffer:buffer,size:buf
  const doc=await run('makeProjectDocument({quiet:true})');
  assert(doc);
  console.log('PASS: skeleton demo, child bone, sprite binding, clip bake, animation and project serialization');
+ const bridge=sandbox.window.VGALink;
+ const exported=await linkAdapter.exportCurrent({});
+ assert(exported.documents.paint&&exported.native&&exported.native.sprites.length);
+ const n=bridge.nativeProject('Bridge fixture');
+ n.palette[1]='#ff0000';n.sprites[0].p[0]=1;n.tiles[0].p[0]=1;n.levels[0].col[0]=1;
+ await linkAdapter.apply(n,false);
+ assert.equal(run('items.length'),2);
+ assert.equal(run('tileMaps[0].layers[0].cells[0]'),1);
+ assert.equal(run('tileMaps[0].collision[0]'),1);
+ const back=await linkAdapter.exportCurrent({});
+ assert(back.native.palette.includes('#ff0000'));assert(back.native.levels[0].col[0]===1);
+ await linkAdapter.apply(exported.documents.paint,true);
+ assert.equal(run('rigModels.length'),exported.documents.paint.rigs.length);
+ console.log('PASS: Paint -> VGA Link, native project -> Paint, tile/collision, original Rig project restore');
  console.log('PASS: real world demo, native poses, Arduino export');
 })().catch(e=>{console.error(e);process.exitCode=1});

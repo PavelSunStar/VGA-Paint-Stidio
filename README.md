@@ -42,3 +42,10 @@
 `node tests/test_runtime.cjs` — проверка экспортного runtime, нативной сборки C/C++, запекания Rig и сериализации. В CI также запускаются браузерные регрессии Pixel, Layer, Animation, Palette, Tile, Scene, Asset Manager, Rig, RU/EN.
 
 MIT · Автор [PavelSunStar](https://github.com/PavelSunStar). Исходное авторство сохранено.
+
+## VGA Link 1.0
+
+Единая экосистема Paint / Game / NES: файл `.vgalink.json`, локальная передача и обмен ресурсами. [Руководство](docs/VGA-LINK.md).
+
+## Единая экосистема
+[Состав трёх студий и архивы оригиналов](docs/CONSOLIDATION.md).
