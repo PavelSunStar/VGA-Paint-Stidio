@@ -62,3 +62,17 @@ assert.equal(platformsMerged.tiles[5].p[0],6);
 assert.deepEqual(platformsMerged.platformer,platforms.platformer);
 assert.deepEqual(platformsMerged.tracks,platforms.tracks);
 console.log('PASS platform room tile edits preserve moving routes, trigger, blink and extra-life rules');
+
+const expeditionBundle=require('../examples/robot-expedition.vgalink.json');
+const expedition=L.read(expeditionBundle).native;
+assert.equal(expedition.levels.length,2);
+assert.equal(expedition.entitySystem.types[0].health,6);
+assert.equal(expedition.eventSystem.sensors.length,7);
+const expeditionEdit=structuredClone(expedition);
+expeditionEdit.sprites[14].p[16]=6;
+expeditionEdit.tiles[7].p[0]=6;
+const expeditionMerged=L.mergeGraphics(expedition,expeditionEdit,true);
+assert.equal(expeditionMerged.sprites[14].p[16],6);
+assert.equal(expeditionMerged.tiles[7].p[0],6);
+for(const field of ['platformer','entitySystem','eventSystem','inventory','tracks'])assert.deepEqual(expeditionMerged[field],expedition[field]);
+console.log('PASS expedition art changes preserve both worlds, platforms, boss FSM and inventory');
