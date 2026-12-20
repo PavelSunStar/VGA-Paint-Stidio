@@ -9,3 +9,19 @@ const round=L.fromPaint({name:p.name,format:256,mask:0,palette:p.palette.map(L.r
 for(const k of ['sprites','tiles','levels'])assert.deepEqual(round[k],p[k]);
 const edited=structuredClone(round);edited.sprites[0].p[0]=3;assert.equal(L.mergeGraphics(p,edited,true).sprites[0].p[0],3);
 console.log('PASS Robot Explorer graphics: frames, maps, collision and editable VGA Link projection');
+
+const guardBundle=require('../examples/robot-guard-room.vgalink.json');
+const guard=L.read(guardBundle).native;
+assert.equal(guard.romBase64,null);
+assert.equal(guard.sprites.length,12);
+assert.notDeepEqual(guard.sprites[10].p,guard.sprites[11].p);
+assert.equal(guard.platformer.levels[0].objects[1].behavior.ai,'guard');
+const guardFrames=['sprites','tiles'].flatMap(k=>guard[k].map((im,i)=>({w:im.w,h:im.h,raw:im.p,role:k==='sprites'?'sprite':'tile',nativeIndex:i,refKey:k+'/'+i})));
+const guardMaps=guard.levels.map(l=>({name:l.name,w:l.w,h:l.h,tw:16,th:16,refs:guard.tiles.map((_,i)=>'tiles/'+i),layers:[{visible:true,opacity:100,cells:l.map.map(x=>x+1)}],collision:l.col}));
+const projected=L.fromPaint({name:guard.name,format:256,mask:0,palette:guard.palette.map(L.rgb565),frames:guardFrames,maps:guardMaps}).native;
+for(const k of ['sprites','tiles','levels'])assert.deepEqual(projected[k],guard[k]);
+projected.sprites[10].p[0]=6;
+const updated=L.mergeGraphics(guard,projected,true);
+assert.equal(updated.sprites[10].p[0],6);
+assert.deepEqual(updated.platformer,guard.platformer);
+console.log('PASS guard room graphics edits preserve behavior profiles');
