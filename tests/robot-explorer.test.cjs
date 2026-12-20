@@ -51,3 +51,14 @@ assert.equal(eventsMerged.sprites[10].p[0],6);
 assert.equal(eventsMerged.tiles[5].p[0],5);
 for(const field of ['inventory','eventSystem','entitySystem','platformer','tracks'])assert.deepEqual(eventsMerged[field],events[field]);
 console.log('PASS event room graphics edits preserve locks, triggers, checkpoint and audio');
+
+const platformBundle=require('../examples/robot-platform-room.vgalink.json');
+const platforms=L.read(platformBundle).native;
+assert.equal(platforms.platformer.levels[0].platforms.length,3);
+const platformEdit=structuredClone(platforms);
+platformEdit.tiles[5].p[0]=6;
+const platformsMerged=L.mergeGraphics(platforms,platformEdit,true);
+assert.equal(platformsMerged.tiles[5].p[0],6);
+assert.deepEqual(platformsMerged.platformer,platforms.platformer);
+assert.deepEqual(platformsMerged.tracks,platforms.tracks);
+console.log('PASS platform room tile edits preserve moving routes, trigger, blink and extra-life rules');
