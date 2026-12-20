@@ -16,6 +16,7 @@ jobs:
           node-version: '22'
       - run: npm install --no-save @napi-rs/canvas@0.1.100 jszip@3.10.1 playwright@1.62.1
       - run: node tests/vga-link.test.cjs
+      - run: node tests/code-editor.test.cjs
       - run: node tests/robot-explorer.test.cjs
       - run: node tests/test_runtime.cjs
       - run: npx playwright install --with-deps chromium
