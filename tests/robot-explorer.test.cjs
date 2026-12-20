@@ -76,3 +76,13 @@ assert.equal(expeditionMerged.sprites[14].p[16],6);
 assert.equal(expeditionMerged.tiles[7].p[0],6);
 for(const field of ['platformer','entitySystem','eventSystem','inventory','tracks'])assert.deepEqual(expeditionMerged[field],expedition[field]);
 console.log('PASS expedition art changes preserve both worlds, platforms, boss FSM and inventory');
+
+const campaign=L.read(require('../examples/robot-campaign.vgalink.json')).native;
+assert.equal(campaign.levels.length,4);
+assert.equal(campaign.inventory.items.find(t=>t.kind==='battery').effect,1);
+const campaignEdit=structuredClone(campaign);
+campaignEdit.sprites[17].p[16]=6;
+const campaignMerged=L.mergeGraphics(campaign,campaignEdit,true);
+assert.equal(campaignMerged.sprites[17].p[16],6);
+for(const field of ['platformer','entitySystem','eventSystem','inventory','tracks'])assert.deepEqual(campaignMerged[field],campaign[field]);
+console.log('PASS four-world campaign art changes preserve weapons, battery, enemies and audio');
