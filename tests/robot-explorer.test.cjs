@@ -25,3 +25,16 @@ const updated=L.mergeGraphics(guard,projected,true);
 assert.equal(updated.sprites[10].p[0],6);
 assert.deepEqual(updated.platformer,guard.platformer);
 console.log('PASS guard room graphics edits preserve behavior profiles');
+
+const musicBundle=require('../examples/robot-explorer-music.vgalink.json');
+const music=L.read(musicBundle).native;
+assert.equal(music.tracks.length,6);
+assert.equal(music.platformer.levels[0].musicTrack,4);
+assert.equal(music.platformer.levels[1].musicTrack,5);
+const musicEdit=structuredClone(music);
+musicEdit.sprites[0].p[0]=6;
+const musicMerged=L.mergeGraphics(music,musicEdit,true);
+assert.equal(musicMerged.sprites[0].p[0],6);
+assert.deepEqual(musicMerged.tracks,music.tracks);
+assert.deepEqual(musicMerged.platformer,music.platformer);
+console.log('PASS music edition graphics edits preserve both melodies and level assignments');
