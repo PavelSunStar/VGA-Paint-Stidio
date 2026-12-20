@@ -38,3 +38,16 @@ assert.equal(musicMerged.sprites[0].p[0],6);
 assert.deepEqual(musicMerged.tracks,music.tracks);
 assert.deepEqual(musicMerged.platformer,music.platformer);
 console.log('PASS music edition graphics edits preserve both melodies and level assignments');
+
+const eventsBundle=require('../examples/robot-event-room.vgalink.json');
+const events=L.read(eventsBundle).native;
+assert.equal(events.eventSystem.doors.length,2);
+assert.equal(events.inventory.checkpoints.length,1);
+const eventEdit=structuredClone(events);
+eventEdit.sprites[10].p[0]=6;
+eventEdit.tiles[5].p[0]=5;
+const eventsMerged=L.mergeGraphics(events,eventEdit,true);
+assert.equal(eventsMerged.sprites[10].p[0],6);
+assert.equal(eventsMerged.tiles[5].p[0],5);
+for(const field of ['inventory','eventSystem','entitySystem','platformer','tracks'])assert.deepEqual(eventsMerged[field],events[field]);
+console.log('PASS event room graphics edits preserve locks, triggers, checkpoint and audio');
