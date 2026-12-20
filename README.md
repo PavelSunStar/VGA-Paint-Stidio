@@ -55,3 +55,7 @@ MIT · Автор [PavelSunStar](https://github.com/PavelSunStar). Исходн�
 [Общая концепция, этапы E00–E15 и критерии готовности](docs/ECOSYSTEM-ROADMAP.md) · [Интерактивный учебник](https://pavelsunstar.github.io/VGA-NES-Studio/book.html) · [VGA Link](docs/VGA-LINK.md).
 
 Цель: создавать оригинальные самостоятельные игры для ESP32-S3 с нуля или на основе разрешённого исследования, свободно редактировать миры, графику, персонажей, механику, музыку и звуки. Исходный ROM и эмулятор не нужны конечной игре.
+
+## Учебный проект: Робот-исследователь
+
+[Графический пакет .vgalink.json](examples/robot-explorer-graphics.vgalink.json) · [Руководство](examples/ROBOT-EXPLORER.md). Откройте через VGA Link и нарисуйте свою версию героя.

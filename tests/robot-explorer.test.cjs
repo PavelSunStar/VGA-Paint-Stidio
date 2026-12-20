@@ -1,0 +1,11 @@
+'use strict';
+const assert=require('node:assert/strict'),L=require('../vga-link.js');
+const bundle=require('../examples/robot-explorer-graphics.vgalink.json'),p=L.read(bundle).native;
+assert.equal(p.romBase64,null);assert.equal(p.sprites.length,5);assert.equal(p.tiles.length,5);assert.equal(p.levels.length,2);
+assert.notDeepEqual(p.sprites[0].p,p.sprites[1].p);
+const frames=['sprites','tiles'].flatMap(k=>p[k].map((im,i)=>({w:im.w,h:im.h,raw:im.p,role:k==='sprites'?'sprite':'tile',nativeIndex:i,refKey:k+'/'+i})));
+const maps=p.levels.map(l=>({name:l.name,w:l.w,h:l.h,tw:16,th:16,refs:p.tiles.map((_,i)=>'tiles/'+i),layers:[{visible:true,opacity:100,cells:l.map.map(x=>x+1)}],collision:l.col}));
+const round=L.fromPaint({name:p.name,format:256,mask:0,palette:p.palette.map(L.rgb565),frames,maps}).native;
+for(const k of ['sprites','tiles','levels'])assert.deepEqual(round[k],p[k]);
+const edited=structuredClone(round);edited.sprites[0].p[0]=3;assert.equal(L.mergeGraphics(p,edited,true).sprites[0].p[0],3);
+console.log('PASS Robot Explorer graphics: frames, maps, collision and editable VGA Link projection');
